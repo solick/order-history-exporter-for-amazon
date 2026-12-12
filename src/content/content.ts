@@ -39,8 +39,10 @@ import {
   isPdfInvoiceHref,
   downloadInvoicesForOrder,
   fetchTextWithRetry,
+  buildItemsFromRows,
+  mergeDetailItems,
 } from '../utils';
-import type { DownloadResponse } from '../utils';
+import type { DownloadResponse, RawItemRow } from '../utils';
 import { STORAGE_KEY, STOP_FLAG_KEY, INVOICE_DOWNLOAD_SUBFOLDER } from '../constants';
 
 (function (): void {
@@ -1041,6 +1043,7 @@ import { STORAGE_KEY, STOP_FLAG_KEY, INVOICE_DOWNLOAD_SUBFOLDER } from '../const
           const parser = new DOMParser();
           const doc = parser.parseFromString(html, 'text/html');
           parseItemPricesFromDetails(order, doc);
+          parseFullItemListFromDetails(order, doc, order.detailsUrl);
           parsePromotionsFromDetails(order, doc);
           parsePaymentSummaryFromDetails(order, doc);
         }
@@ -1229,6 +1232,50 @@ import { STORAGE_KEY, STOP_FLAG_KEY, INVOICE_DOWNLOAD_SUBFOLDER } from '../const
       if (isPdfInvoiceHref(href)) hrefs.push(href);
     }
     return hrefs;
+  }
+
+  /**
+   * Some order-details pages (Amazon Fresh / partner grocery orders such as
+   * Knuspr, served under /uff/your-account/order-details) contain the complete
+   * item table, while the order card and the details carousel only show the
+   * first products ("25 Artikel in dieser Bestellung – Alle Artikel anzeigen").
+   * Read that table so all items, quantities and per-item prices are exported.
+   * Pages without the table are left untouched.
+   */
+  function parseFullItemListFromDetails(order: Order, doc: Document, detailsUrl: string): void {
+    const scope = doc.querySelector('#item-list-page, .ufpo-item-list-table');
+    if (!scope) return;
+
+    const rows: RawItemRow[] = [];
+    scope.querySelectorAll('[id$="-item-grid-row"]').forEach((row) => {
+      const asin = (row.id || '').replace(/-item-grid-row$/, '');
+      const link = row.querySelector('a[href*="/dp/"], a[href*="/gp/product/"]');
+      const quantityCell = row.querySelector('.a-column.a-span1.a-text-center');
+      const totalCell = row.querySelector(`[id="${asin}-item-total-price"]`);
+      rows.push({
+        asin,
+        title: link?.textContent || row.querySelector('img')?.getAttribute('alt') || '',
+        quantityText: quantityCell?.textContent || '',
+        totalPriceText: totalCell?.textContent || '',
+      });
+    });
+
+    if (rows.length === 0) return;
+
+    let origin = window.location.origin;
+    try {
+      origin = new URL(detailsUrl).origin;
+    } catch {
+      // keep the current marketplace origin
+    }
+
+    const before = order.items.length;
+    order.items = mergeDetailItems(order.items, buildItemsFromRows(rows, origin));
+    if (order.items.length !== before) {
+      console.log(
+        `[Amazon Exporter] Order ${order.orderId}: item table has ${rows.length} items, card showed ${before}`
+      );
+    }
   }
 
   /**

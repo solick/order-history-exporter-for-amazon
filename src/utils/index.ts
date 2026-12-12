@@ -11,3 +11,4 @@ export * from './urlUtils';
 export * from './transactionUtils';
 export * from './invoiceUtils';
 export * from './fetchUtils';
+export * from './itemUtils';

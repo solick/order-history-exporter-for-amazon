@@ -100,3 +100,6 @@ web-ext-artifacts/
 
 # Real Amazon page captures (personal data, never commit)
 local-fixtures/
+
+# Local HTML samples of Amazon pages (contain personal data)
+_samples/
