@@ -6,6 +6,7 @@ import {
   extractAsinFromUrl,
   AMAZON_DOMAINS,
   ORDER_PATHS,
+  resolveDetailsFetchUrl,
 } from '../src/utils/urlUtils';
 
 describe('buildOrderPageUrl', () => {
@@ -216,5 +217,31 @@ describe('constants', () => {
     expect(ORDER_PATHS).toContain('/gp/your-account/order-history');
     expect(ORDER_PATHS).toContain('/gp/css/order-history');
     expect(ORDER_PATHS).toContain('/your-orders/orders');
+  });
+});
+
+describe('resolveDetailsFetchUrl', () => {
+  it('maps legacy Amazon Fresh /fopo/ details URLs to the uff item view', () => {
+    expect(
+      resolveDetailsFetchUrl(
+        'https://www.amazon.de/fopo/order-details?orderID=302-8704003-2811530&ref=ppx_yo2ov_dt_b'
+      )
+    ).toBe(
+      'https://www.amazon.de/uff/your-account/order-details/fopo?orderID=302-8704003-2811530&page=itemmod'
+    );
+  });
+
+  it('leaves regular and uff details URLs unchanged', () => {
+    const regular =
+      'https://www.amazon.de/gp/your-account/order-details?orderID=028-1234567-1234567';
+    const uff = 'https://www.amazon.de/uff/your-account/order-details?orderID=306-2099470-8463558';
+    expect(resolveDetailsFetchUrl(regular)).toBe(regular);
+    expect(resolveDetailsFetchUrl(uff)).toBe(uff);
+  });
+
+  it('leaves /fopo/ URLs without an order ID and invalid URLs unchanged', () => {
+    const noId = 'https://www.amazon.de/fopo/order-details?ref=x';
+    expect(resolveDetailsFetchUrl(noId)).toBe(noId);
+    expect(resolveDetailsFetchUrl('not a url')).toBe('not a url');
   });
 });

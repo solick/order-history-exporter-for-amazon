@@ -123,3 +123,26 @@ export function extractAsinFromUrl(url: string): string | null {
   const asinMatch = url.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:\/|$|\?)?/i);
   return asinMatch?.[1]?.toUpperCase() || null;
 }
+
+/**
+ * Resolve the URL to fetch for an order's details.
+ *
+ * Older Amazon Fresh orders link to `/fopo/order-details?orderID=…`. Fetching
+ * that URL does not return the order-details markup (no item table, no payment
+ * summary), so every such order ended up without prices. The same order is
+ * served under `/uff/your-account/order-details/fopo?orderID=…&page=itemmod`,
+ * which contains the complete item table and the order summary. All other
+ * details URLs are returned unchanged.
+ */
+export function resolveDetailsFetchUrl(detailsUrl: string): string {
+  let url: URL;
+  try {
+    url = new URL(detailsUrl);
+  } catch {
+    return detailsUrl;
+  }
+  if (!/^\/fopo\/order-details\/?$/.test(url.pathname)) return detailsUrl;
+  const orderId = url.searchParams.get('orderID') || url.searchParams.get('orderId');
+  if (!orderId) return detailsUrl;
+  return `${url.origin}/uff/your-account/order-details/fopo?orderID=${encodeURIComponent(orderId)}&page=itemmod`;
+}

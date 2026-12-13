@@ -40,6 +40,7 @@ import {
   downloadInvoicesForOrder,
   fetchTextWithRetry,
   buildItemsFromRows,
+  resolveDetailsFetchUrl,
   mergeDetailItems,
 } from '../utils';
 import type { DownloadResponse, RawItemRow } from '../utils';
@@ -719,7 +720,7 @@ import { STORAGE_KEY, STOP_FLAG_KEY, INVOICE_DOWNLOAD_SUBFOLDER } from '../const
           el.getAttribute('data-order') ||
           el.id ||
           '';
-        const match = raw.match(/\d{3}-\d{7}-\d{7}/);
+        const match = raw.match(new RegExp(ORDER_ID_PATTERN));
         if (match?.[0]) {
           order.orderId = match[0];
           break;
@@ -732,7 +733,7 @@ import { STORAGE_KEY, STOP_FLAG_KEY, INVOICE_DOWNLOAD_SUBFOLDER } from '../const
       const allLinks = orderEl.querySelectorAll('a[href]');
       for (const link of allLinks) {
         const href = (link as HTMLAnchorElement).href || link.getAttribute('href') || '';
-        const match = href.match(/\d{3}-\d{7}-\d{7}/);
+        const match = href.match(new RegExp(ORDER_ID_PATTERN));
         if (match?.[0]) {
           order.orderId = match[0];
           break;
@@ -1033,7 +1034,7 @@ import { STORAGE_KEY, STOP_FLAG_KEY, INVOICE_DOWNLOAD_SUBFOLDER } from '../const
         );
 
         const response = await fetchTextWithRetry(
-          order.detailsUrl,
+          resolveDetailsFetchUrl(order.detailsUrl),
           { credentials: 'include' },
           { isStopRequested }
         );
